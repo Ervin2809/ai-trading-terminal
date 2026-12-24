@@ -77,6 +77,7 @@ function LiveChart({pair,tf,onStatus}){
   },[]);
   React.useEffect(()=>{
     let active=true;
+    firstLoad.current=true;
     async function load(){
       if(!lastUpdate)setStatus('Mengambil candle dari Twelve Data…');
       const {data,error}=await supabase.functions.invoke('market-data',{body:{symbol:pair,interval:tf}});
