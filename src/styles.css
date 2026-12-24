@@ -23,3 +23,36 @@
 
 /* AI-controlled chart sizing and command feedback */
 .live-chart{height:440px;min-height:320px}.chart-error{padding:8px 10px;color:#f0c27a;font-size:10px;background:#1a1b22;border-top:1px solid #55452d}
+
+
+/* Refined market terminal */
+:root{font-synthesis:none;text-rendering:optimizeLegibility}
+.panel.chart{padding:20px;background:linear-gradient(145deg,#111b2b 0%,#0d1522 72%);border-color:#2a3951;box-shadow:0 12px 32px #0002}
+.panel.chart .panelhead{align-items:center;margin-bottom:14px}
+.panel.chart .panelhead h2{font-size:21px;letter-spacing:.2px;margin:7px 0 0}
+.panel.chart .panelhead .muted{font-size:9px;letter-spacing:1px;color:#6ed5ae}
+.panel.chart .tools{align-items:center;gap:12px;border:0;padding:0 0 13px;flex-wrap:wrap}
+.panel.chart .tools select{min-width:112px;background:#17243a;border:1px solid #344763;color:#edf3ff;padding:9px 12px;font-weight:700}
+.panel.chart .tools>div{display:flex;gap:4px;flex-wrap:wrap}
+.panel.chart .tools button{min-width:38px;padding:8px 9px;border:1px solid transparent;border-radius:6px;color:#9eacc2;font-weight:600}
+.panel.chart .tools button:hover{background:#1b2a41;color:#fff}
+.panel.chart .tools button.chosen{background:#263e67;border:1px solid #46649a;color:#dce7ff;box-shadow:inset 0 0 0 1px #ffffff08}
+.live-chart-wrap{min-height:470px;background:#0a111d;border:1px solid #293950;border-radius:10px}
+.live-chart{height:470px;min-height:380px}
+.chart-updated{background:#0d1725;color:#8192ad;padding:10px 13px;font-size:9px;letter-spacing:.15px}
+.chart-error{padding:9px 13px}
+.panel.chart footer{padding:12px 2px 0;font-size:9px;color:#8190a7}
+.panel.chart footer span{margin-left:14px}
+.tag{background:#192a43;border-color:#344d70;color:#a9c1f7}
+.panel:not(.chart){box-shadow:0 8px 24px #0002}
+@media(max-width:850px){
+ .panel.chart{padding:14px 11px}
+ .panel.chart .panelhead h2{font-size:18px}
+ .panel.chart .tools{align-items:flex-start;flex-direction:column;gap:9px}
+ .panel.chart .tools>div{width:100%;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px}
+ .panel.chart .tools button{min-width:0;padding:8px 2px;font-size:9px}
+ .live-chart-wrap{min-height:390px}
+ .live-chart{height:390px;min-height:340px}
+ .panel.chart footer{display:flex;justify-content:space-between;gap:5px;flex-wrap:wrap}
+ .panel.chart footer span{margin-left:0}
+}
