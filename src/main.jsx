@@ -99,7 +99,7 @@ function LiveChart({pair,tf,onStatus,command,onReady,onCommandResult}){
     const line=chartRef.current.addSeries(LineSeries,{color:indicator==='EMA'?'#f0b45d':'#7f9cff',lineWidth:2,title:indicator+' '+period});line.setData(values);seriesRef.current.push(line);
    }else if(command.action==='draw_level'){
     const price=Number(command.payload?.price);if(!Number.isFinite(price)||price<=0)throw new Error('Harga level tidak valid.');
-    const line=candleRef.current.createPriceLine({price,color:'#e9b65d',lineWidth:2,lineStyle:2,axisLabelVisible:true,title:command.payload?.label||'AI level'});seriesRef.current.push(line);
+    const levelLabel=String(command.payload?.label||'AI level');const normalizedLabel=levelLabel.toUpperCase();const levelColor=normalizedLabel.includes('TP')||normalizedLabel.includes('TAKE PROFIT')?'#25c989':normalizedLabel.includes('SL')||normalizedLabel.includes('STOP LOSS')?'#ef5368':'#e9b65d';const line=candleRef.current.createPriceLine({price,color:levelColor,lineWidth:2,lineStyle:2,axisLabelVisible:true,title:levelLabel});seriesRef.current.push(line);
    }else if(command.action==='clear_drawings'){
     seriesRef.current.forEach(x=>{try{chartRef.current.removeSeries(x)}catch{try{candleRef.current.removePriceLine(x)}catch{}}});seriesRef.current=[];
    }else throw new Error('Perintah chart tidak dikenal.');
