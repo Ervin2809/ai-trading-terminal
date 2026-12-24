@@ -77,7 +77,7 @@ function LiveChart({pair,tf,onStatus,command,onReady,onCommandResult,risk,onPlan
   let chart,alive=true;onReady?.(false);
   const init=async()=>{
    try{
-    chart=createChart(host.current,{layout:{background:{color:'#0c1421'},textColor:'#aab7cc'},grid:{vertLines:{color:'#1b2638'},horzLines:{color:'#1b2638'}},rightPriceScale:{borderColor:'#29364b'},timeScale:{borderColor:'#29364b',timeVisible:true},width:host.current.clientWidth,height:440});
+    chart=createChart(host.current,{layout:{background:{color:'#0c1421'},textColor:'#aab7cc'},grid:{vertLines:{color:'#1b2638'},horzLines:{color:'#1b2638'}},rightPriceScale:{borderColor:'#29364b'},timeScale:{borderColor:'#29364b',timeVisible:true},width:host.current.clientWidth,height:host.current.clientHeight||440});
     const candles=chart.addSeries(CandlestickSeries,{upColor:'#25b98a',downColor:'#e35d75',borderVisible:false,wickUpColor:'#25b98a',wickDownColor:'#e35d75'});
     const precision=pair==='EURUSD'||pair==='GBPUSD'?5:pair==='USDJPY'?3:2;candles.applyOptions({priceFormat:{type:'price',precision,minMove:1/10**precision}});
     chartRef.current=chart;candleRef.current=candles;
