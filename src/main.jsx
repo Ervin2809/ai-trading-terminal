@@ -2,6 +2,7 @@ import React from 'react';
 import {createRoot} from 'react-dom/client';
 import {createClient} from '@supabase/supabase-js';
 import {Activity,BookOpen,Bot,CandlestickChart,LayoutDashboard,LockKeyhole,LogOut,Menu,Settings2,ShieldAlert,Wifi} from 'lucide-react';
+import {createChart,CandlestickSeries} from 'lightweight-charts';
 import './styles.css';
 
 const supabase=import.meta.env.VITE_SUPABASE_URL&&import.meta.env.VITE_SUPABASE_ANON_KEY
@@ -59,6 +60,38 @@ function AuthScreen(){
   </div></div>;
 }
 
+
+function LiveChart({pair,tf}){
+  const host=React.useRef(null),chartRef=React.useRef(null),seriesRef=React.useRef(null);
+  const [status,setStatus]=React.useState('Memuat data pasar…');
+  const [lastUpdate,setLastUpdate]=React.useState('');
+  React.useEffect(()=>{
+    if(!host.current)return;
+    const chart=createChart(host.current,{width:host.current.clientWidth,height:310,layout:{background:{color:'#0c1421'},textColor:'#91a0b7'},grid:{vertLines:{color:'#1b2940'},horzLines:{color:'#1b2940'}},rightPriceScale:{borderColor:'#293750'},timeScale:{borderColor:'#293750',timeVisible:true},crosshair:{mode:1}});
+    const series=chart.addSeries(CandlestickSeries,{upColor:'#25b98a',downColor:'#ef6475',borderUpColor:'#25b98a',borderDownColor:'#ef6475',wickUpColor:'#25b98a',wickDownColor:'#ef6475'});
+    chartRef.current=chart;seriesRef.current=series;
+    const resize=new ResizeObserver(entries=>{for(const entry of entries)chart.applyOptions({width:Math.floor(entry.contentRect.width)});});
+    resize.observe(host.current);
+    return ()=>{resize.disconnect();chart.remove();chartRef.current=null;seriesRef.current=null;};
+  },[]);
+  React.useEffect(()=>{
+    let active=true;
+    async function load(){
+      setStatus('Mengambil candle dari Twelve Data…');
+      const {data,error}=await supabase.functions.invoke('market-data',{body:{symbol:pair,interval:tf}});
+      if(!active)return;
+      if(error||data?.error){setStatus(data?.error||error?.message||'Feed belum tersedia.');return;}
+      if(!Array.isArray(data?.candles)||!data.candles.length){setStatus('Belum ada candle untuk simbol ini.');return;}
+      seriesRef.current?.setData(data.candles);
+      chartRef.current?.timeScale().fitContent();
+      setLastUpdate(new Date().toLocaleTimeString());setStatus('');
+    }
+    load();
+    return ()=>{active=false;};
+  },[pair,tf]);
+  return <div className="live-chart-wrap"><div ref={host} className="live-chart"/>{status&&<div className="chart-status"><b>{status}</b><small>Pastikan secret TWELVE_DATA_API_KEY sudah diatur di Supabase.</small></div>}{lastUpdate&&<div className="chart-updated">Data terakhir dimuat {lastUpdate} · Twelve Data</div>}</div>;
+}
+
 function App(){
   const [session,setSession]=React.useState(null);
   const [authLoading,setAuthLoading]=React.useState(true);
@@ -88,6 +121,6 @@ function App(){
   async function signOut(){setSigningOut(true);await supabase?.auth.signOut();setSigningOut(false);}
   if(authLoading)return <div className="loading-screen">Loading secure workspace…</div>;
   if(!session)return <AuthScreen/>;
-  return <div className="shell"><aside className={menu?'sidebar open':'sidebar'}><div className="brand"><CandlestickChart/><div><b>AT TERMINAL</b><small>AI TRADING WORKSPACE</small></div></div><label>WORKSPACE</label>{nav.map(([n,I])=><button key={n} className={tab===n?'nav active':'nav'} onClick={()=>{setTab(n);setMenu(false)}}><I size={17}/>{n}</button>)}<div className="safe"><LockKeyhole/><b>Protected workspace</b><p>Trading execution remains disabled until secure MT5 connection and risk checks are configured.</p><small>● EXECUTION DISABLED</small></div></aside>{menu&&<button className="scrim" onClick={()=>setMenu(false)}/>}<main><header><button className="hamb" onClick={()=>setMenu(!menu)}><Menu/></button><span>Workspace　/　<b>{tab}</b></span><div className="header-user"><i>● Market data not connected</i><span>{session.user.email}</span><button onClick={signOut} disabled={signingOut} title="Keluar"><LogOut size={15}/></button></div></header><section className="wrap"><div className="intro"><div><small>PERSONAL TRADING COMMAND CENTER</small><h1>{tab==='Overview'?'Good trading starts with a clear view.':tab}</h1><p>Monitor markets, review AI insights, and keep every trade accountable.</p></div><span className="chip">PRIVATE WORKSPACE</span></div><div className="stats">{[['Account balance','—','Connect MT5 account'],["Today's P&L",'—','Waiting for account data'],['Open positions','0','No account connected'],['Win rate','—','Journal calculates this']].map(x=><article key={x[0]}><small>{x[0]}</small><strong>{x[1]}</strong><p>{x[2]}</p></article>)}</div><div className="columns"><article className="panel chart"><div className="panelhead"><div><small>MARKET OVERVIEW</small><h2>{pair}　<span className="tag">FX / CFD</span></h2></div><span className="muted">WAITING FOR FEED</span></div><div className="tools"><select value={pair} onChange={e=>setPair(e.target.value)}>{pairs.map(p=><option key={p}>{p}</option>)}</select><div>{['1m','5m','15m','1h','4h','1D'].map(t=><button key={t} className={tf===t?'chosen':''} onClick={()=>setTf(t)}>{t}</button>)}</div></div><div className="chartbox"><CandlestickChart size={34}/><b>Chart feed not connected yet</b><p>Connect an approved market-data source to load live candles, indicators and drawing tools.</p><button onClick={()=>setTab('Connections')}>Configure market data →</button></div><footer>Pair: {pair}<span>Timeframe: {tf}</span><span>Source: Not connected</span></footer></article><article className="panel"><small>YOUR MARKETS</small><h2>Watchlist</h2>{pairs.map((p,i)=><button key={p} className="pair" onClick={()=>setPair(p)}><b>{p}</b><span>—</span></button>)}<p className="muted">Prices will appear after a verified market feed is connected.</p></article></div><div className="columns lower"><article className="panel"><small>YOUR AI CO-PILOT</small><h2><Bot size={18}/> Market analyst</h2><p>Ask AI to review market structure, compare pairs, explain setups, or evaluate your journal.</p><div className="disabled">AI provider not connected</div></article><article className="panel"><small>BROKER CONNECTION</small><h2>Valetax · MetaTrader 5</h2><div className="modes"><div><LockKeyhole/>Investor<small>Read-only access</small></div><div><Activity/>Trader<small>Execution access</small></div></div><button className="connect" onClick={()=>setTab('Connections')}>Set up secure connection →</button><p className="muted">Do not enter broker passwords until encrypted credential storage and the MT5 bridge are ready.</p></article></div><div className="end"><span>AI Trading Terminal · Private build 0.2</span><span><ShieldAlert size={13}/> Execution locked by default</span></div></section></main></div>;
+  return <div className="shell"><aside className={menu?'sidebar open':'sidebar'}><div className="brand"><CandlestickChart/><div><b>AT TERMINAL</b><small>AI TRADING WORKSPACE</small></div></div><label>WORKSPACE</label>{nav.map(([n,I])=><button key={n} className={tab===n?'nav active':'nav'} onClick={()=>{setTab(n);setMenu(false)}}><I size={17}/>{n}</button>)}<div className="safe"><LockKeyhole/><b>Protected workspace</b><p>Trading execution remains disabled until secure MT5 connection and risk checks are configured.</p><small>● EXECUTION DISABLED</small></div></aside>{menu&&<button className="scrim" onClick={()=>setMenu(false)}/>}<main><header><button className="hamb" onClick={()=>setMenu(!menu)}><Menu/></button><span>Workspace　/　<b>{tab}</b></span><div className="header-user"><i>● Market data not connected</i><span>{session.user.email}</span><button onClick={signOut} disabled={signingOut} title="Keluar"><LogOut size={15}/></button></div></header><section className="wrap"><div className="intro"><div><small>PERSONAL TRADING COMMAND CENTER</small><h1>{tab==='Overview'?'Good trading starts with a clear view.':tab}</h1><p>Monitor markets, review AI insights, and keep every trade accountable.</p></div><span className="chip">PRIVATE WORKSPACE</span></div><div className="stats">{[['Account balance','—','Connect MT5 account'],["Today's P&L",'—','Waiting for account data'],['Open positions','0','No account connected'],['Win rate','—','Journal calculates this']].map(x=><article key={x[0]}><small>{x[0]}</small><strong>{x[1]}</strong><p>{x[2]}</p></article>)}</div><div className="columns"><article className="panel chart"><div className="panelhead"><div><small>MARKET OVERVIEW</small><h2>{pair}　<span className="tag">FX / CFD</span></h2></div><span className="muted">WAITING FOR FEED</span></div><div className="tools"><select value={pair} onChange={e=>setPair(e.target.value)}>{pairs.map(p=><option key={p}>{p}</option>)}</select><div>{['1m','5m','15m','1h','4h','1D'].map(t=><button key={t} className={tf===t?'chosen':''} onClick={()=>setTf(t)}>{t}</button>)}</div></div><LiveChart pair={pair} tf={tf}/><footer>Pair: {pair}<span>Timeframe: {tf}</span><span>Source: Not connected</span></footer></article><article className="panel"><small>YOUR MARKETS</small><h2>Watchlist</h2>{pairs.map((p,i)=><button key={p} className="pair" onClick={()=>setPair(p)}><b>{p}</b><span>—</span></button>)}<p className="muted">Prices will appear after a verified market feed is connected.</p></article></div><div className="columns lower"><article className="panel"><small>YOUR AI CO-PILOT</small><h2><Bot size={18}/> Market analyst</h2><p>Ask AI to review market structure, compare pairs, explain setups, or evaluate your journal.</p><div className="disabled">AI provider not connected</div></article><article className="panel"><small>BROKER CONNECTION</small><h2>Valetax · MetaTrader 5</h2><div className="modes"><div><LockKeyhole/>Investor<small>Read-only access</small></div><div><Activity/>Trader<small>Execution access</small></div></div><button className="connect" onClick={()=>setTab('Connections')}>Set up secure connection →</button><p className="muted">Do not enter broker passwords until encrypted credential storage and the MT5 bridge are ready.</p></article></div><div className="end"><span>AI Trading Terminal · Private build 0.2</span><span><ShieldAlert size={13}/> Execution locked by default</span></div></section></main></div>;
 }
 createRoot(document.getElementById('root')).render(<App/>);
