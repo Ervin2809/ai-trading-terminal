@@ -62,7 +62,7 @@ function AuthScreen(){
 
 
 function LiveChart({pair,tf,onStatus,command}){
- const host=React.useRef(null),chartRef=React.useRef(null),candleRef=React.useRef(null),seriesRef=React.useRef([]);
+ const host=React.useRef(null),chartRef=React.useRef(null),candleRef=React.useRef(null),seriesRef=React.useRef([]),candlesDataRef=React.useRef([]);
  const [error,setError]=React.useState('');
  React.useEffect(()=>{
   if(!host.current)return;
@@ -77,13 +77,13 @@ function LiveChart({pair,tf,onStatus,command}){
     if(data?.error)throw new Error(data.error);
     if(!Array.isArray(data?.candles)||!data.candles.length)throw new Error('Data candle kosong.');
     if(!alive)return;
-    candles.setData(data.candles);chart.timeScale().fitContent();onStatus?.('Live · Twelve Data');setError('');
+    candlesDataRef.current=data.candles;candles.setData(data.candles);chart.timeScale().fitContent();onStatus?.('Live · Twelve Data');setError('');
    }catch(e){if(alive){setError(e.message||'Gagal memuat chart');onStatus?.('Chart error');}}
   };
   init();
   const resize=new ResizeObserver(entries=>{if(chart&&entries[0])chart.applyOptions({width:entries[0].contentRect.width});});
   resize.observe(host.current);
-  return ()=>{alive=false;resize.disconnect();chart?.remove();chartRef.current=null;candleRef.current=null;seriesRef.current=[];};
+  return ()=>{alive=false;resize.disconnect();chart?.remove();chartRef.current=null;candleRef.current=null;seriesRef.current=[];candlesDataRef.current=[];};
  },[pair,tf]);
  React.useEffect(()=>{
   if(!command||!chartRef.current||!candleRef.current)return;
@@ -91,7 +91,7 @@ function LiveChart({pair,tf,onStatus,command}){
    if(command.action==='set_view'){
     // Parent owns the selected symbol/timeframe; chart view already follows its props.
    }else if(command.action==='add_indicator'){
-    const rows=candleRef.current.data?.()||[];
+    const rows=candlesDataRef.current||[];
     const indicator=command.payload?.indicator;
     if(!rows.length)return;
     const values=[];
