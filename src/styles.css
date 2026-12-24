@@ -56,3 +56,21 @@
  .panel.chart footer{display:flex;justify-content:space-between;gap:5px;flex-wrap:wrap}
  .panel.chart footer span{margin-left:0}
 }
+
+/* TP / SL risk tool */
+.risk-table{position:absolute;top:8px;right:84px;z-index:3;border-collapse:collapse;font-size:10px;background:#2a303d;pointer-events:none}
+.risk-table caption{background:#172238;color:#dce7ff;font-weight:700;padding:4px}
+.risk-table th,.risk-table td{padding:4px 9px;border:1px solid #1a2130;white-space:nowrap}
+.risk-table th{text-align:right;font-weight:500;color:#fff;background:#2a303d}
+.risk-table th.tp{background:#2f9e57}.risk-table th.sl{background:#e0454f}
+.risk-table td{color:#eef2fa}
+.risk-inputs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;padding-top:12px;align-items:end}
+.risk-inputs label{display:grid;gap:4px;font-size:9px;color:#aab7cc}
+.risk-inputs input{width:100%;min-width:0;background:#0b1321;border:1px solid #34435d;border-radius:6px;padding:8px;color:#eef3ff;font-size:11px}
+.risk-inputs button{background:#172238;border:1px solid #34435d;border-radius:6px;padding:8px;color:#c1cce0;font-size:10px}
+.risk-inputs p{grid-column:1/-1;margin:0}
+.risk-inputs .risk-error{color:#ff9daf}
+@media(max-width:850px){
+ .risk-table{position:static;width:100%}
+ .risk-inputs{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
