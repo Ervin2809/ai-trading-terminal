@@ -61,12 +61,12 @@ function AuthScreen(){
 }
 
 
-function LiveChart({pair,tf,onStatus,command}){
+function LiveChart({pair,tf,onStatus,command,onReady,onCommandResult}){
  const host=React.useRef(null),chartRef=React.useRef(null),candleRef=React.useRef(null),seriesRef=React.useRef([]),candlesDataRef=React.useRef([]);
  const [error,setError]=React.useState('');
  React.useEffect(()=>{
   if(!host.current)return;
-  let chart,alive=true;
+  let chart,alive=true;onReady?.(false);
   const init=async()=>{
    try{
     chart=createChart(host.current,{layout:{background:{color:'#0c1421'},textColor:'#aab7cc'},grid:{vertLines:{color:'#1b2638'},horzLines:{color:'#1b2638'}},rightPriceScale:{borderColor:'#29364b'},timeScale:{borderColor:'#29364b',timeVisible:true},width:host.current.clientWidth,height:440});
@@ -77,51 +77,35 @@ function LiveChart({pair,tf,onStatus,command}){
     if(data?.error)throw new Error(data.error);
     if(!Array.isArray(data?.candles)||!data.candles.length)throw new Error('Data candle kosong.');
     if(!alive)return;
-    candlesDataRef.current=data.candles;candles.setData(data.candles);chart.timeScale().fitContent();onStatus?.('Live · Twelve Data');setError('');
+    candlesDataRef.current=data.candles;candles.setData(data.candles);chart.timeScale().fitContent();onStatus?.('Live · Twelve Data');setError('');onReady?.(true);
    }catch(e){if(alive){setError(e.message||'Gagal memuat chart');onStatus?.('Chart error');}}
   };
   init();
   const resize=new ResizeObserver(entries=>{if(chart&&entries[0])chart.applyOptions({width:entries[0].contentRect.width});});
   resize.observe(host.current);
-  return ()=>{alive=false;resize.disconnect();chart?.remove();chartRef.current=null;candleRef.current=null;seriesRef.current=[];candlesDataRef.current=[];};
+  return ()=>{alive=false;onReady?.(false);resize.disconnect();chart?.remove();chartRef.current=null;candleRef.current=null;seriesRef.current=[];candlesDataRef.current=[];};
  },[pair,tf]);
  React.useEffect(()=>{
-  if(!command||!chartRef.current||!candleRef.current)return;
+  if(!command)return;
+  if(!chartRef.current||!candleRef.current){onCommandResult?.(command.id,false,'Chart belum siap.');return;}
   try{
-   if(command.action==='set_view'){
-    // Parent owns the selected symbol/timeframe; chart view already follows its props.
-   }else if(command.action==='add_indicator'){
-    const rows=candlesDataRef.current||[];
-    const indicator=command.payload?.indicator;
-    if(!rows.length)return;
-    const values=[];
-    const period=Math.max(2,Math.min(300,Number(command.payload?.length)||14));
-    if(indicator==='SMA'||indicator==='EMA'){
-     let ema=rows[0].close;
-     rows.forEach((r,i)=>{
-      if(indicator==='EMA')ema=i===0?r.close:(r.close*(2/(period+1))+ema*(1-2/(period+1)));
-      const slice=rows.slice(Math.max(0,i-period+1),i+1);
-      const value=indicator==='SMA'?slice.reduce((a,x)=>a+x.close,0)/slice.length:ema;
-      if(i>=period-1)values.push({time:r.time,value});
-     });
-    }
-    if(values.length){
-     const line=chartRef.current.addSeries(LineSeries,{color:indicator==='EMA'?'#f0b45d':'#7f9cff',lineWidth:2,title:indicator+' '+period});
-     line.setData(values);seriesRef.current.push(line);
-    }
-    if(indicator==='RSI'||indicator==='MACD'||indicator==='Bollinger Bands'||indicator==='VWAP')setError(indicator+' belum didukung pada overlay chart ini. Pilih SMA atau EMA.');
+   if(command.action==='add_indicator'){
+    const rows=candlesDataRef.current||[];const indicator=command.payload?.indicator;
+    if(!rows.length)throw new Error('Data candle belum tersedia.');
+    if(indicator!=='SMA'&&indicator!=='EMA')throw new Error('Gunakan SMA atau EMA.');
+    const period=Math.max(2,Math.min(300,Number(command.payload?.length)||14));let ema=rows[0].close;const values=[];
+    rows.forEach((r,i)=>{if(indicator==='EMA')ema=i===0?r.close:(r.close*(2/(period+1))+ema*(1-2/(period+1)));const slice=rows.slice(Math.max(0,i-period+1),i+1);const value=indicator==='SMA'?slice.reduce((sum,x)=>sum+x.close,0)/slice.length:ema;if(i>=period-1)values.push({time:r.time,value});});
+    if(!values.length)throw new Error('Candle tidak cukup untuk indikator '+indicator+' '+period+'.');
+    const line=chartRef.current.addSeries(LineSeries,{color:indicator==='EMA'?'#f0b45d':'#7f9cff',lineWidth:2,title:indicator+' '+period});line.setData(values);seriesRef.current.push(line);
    }else if(command.action==='draw_level'){
-    const price=Number(command.payload?.price);
-    if(Number.isFinite(price)&&price>0){
-     const line=candleRef.current.createPriceLine({price,color:'#e9b65d',lineWidth:2,lineStyle:2,axisLabelVisible:true,title:command.payload?.label||'AI level'});
-     seriesRef.current.push(line);
-    }
+    const price=Number(command.payload?.price);if(!Number.isFinite(price)||price<=0)throw new Error('Harga level tidak valid.');
+    const line=candleRef.current.createPriceLine({price,color:'#e9b65d',lineWidth:2,lineStyle:2,axisLabelVisible:true,title:command.payload?.label||'AI level'});seriesRef.current.push(line);
    }else if(command.action==='clear_drawings'){
-    seriesRef.current.forEach(x=>{try{chartRef.current.removeSeries(x)}catch{try{candleRef.current.removePriceLine(x)}catch{}}});
-    seriesRef.current=[];
-   }
-  }catch(e){setError(e.message||'Perintah chart gagal');}
- },[command]);
+    seriesRef.current.forEach(x=>{try{chartRef.current.removeSeries(x)}catch{try{candleRef.current.removePriceLine(x)}catch{}}});seriesRef.current=[];
+   }else throw new Error('Perintah chart tidak dikenal.');
+   onCommandResult?.(command.id,true,null);
+  }catch(e){setError(e.message||'Perintah chart gagal');onCommandResult?.(command.id,false,e.message||'Perintah chart gagal');}
+ },[command,onCommandResult]);
  return <div className="live-chart-wrap"><div ref={host} className="live-chart"/>{error&&<div className="chart-error">{error}</div>}<div className="chart-updated">Candlestick chart · Twelve Data · Perintah AI melalui MCP</div></div>;
 }
 
@@ -131,7 +115,10 @@ function App(){
   const [tab,setTab]=React.useState('Overview');
   const [pair,setPair]=React.useState('EURUSD');
   const [tf,setTf]=React.useState('15m');
- const [chartCommand,setChartCommand]=React.useState(null);
+ const [chartQueue,setChartQueue]=React.useState([]);
+ const [chartReady,setChartReady]=React.useState(false);
+ const chartQueueRef=React.useRef([]);
+ const queueCommand=React.useCallback(cmd=>setChartQueue(current=>current.some(x=>x.id===cmd.id)?current:[...current,cmd]),[]);
   const [feedStatus,setFeedStatus]=React.useState('Connecting');
   const [menu,setMenu]=React.useState(false);
   const [signingOut,setSigningOut]=React.useState(false);
@@ -155,28 +142,31 @@ function App(){
    if(!session?.user||!supabase)return;
    let alive=true;
    const load=async()=>{
-    const {data}=await supabase.from('chart_commands').select('id,symbol,timeframe,action,payload').eq('user_id',session.user.id).eq('status','pending').order('created_at',{ascending:true}).limit(20);
-    if(!alive||!data?.length)return;
-    for(const cmd of data){
-     if(cmd.action==='set_view'){setPair(cmd.symbol);setTf(cmd.timeframe);}
-     else setChartCommand(cmd);
-     await supabase.from('chart_commands').update({status:'applied',applied_at:new Date().toISOString()}).eq('id',cmd.id).eq('user_id',session.user.id);
-    }
-   };
-   load();
-   const channel=supabase.channel('chart-commands-'+session.user.id).on('postgres_changes',{event:'INSERT',schema:'public',table:'chart_commands',filter:'user_id=eq.'+session.user.id},async payload=>{
-    const cmd=payload.new;
-    if(!alive||cmd.status!=='pending')return;
-    if(cmd.action==='set_view'){setPair(cmd.symbol);setTf(cmd.timeframe);}else setChartCommand(cmd);
-    await supabase.from('chart_commands').update({status:'applied',applied_at:new Date().toISOString()}).eq('id',cmd.id).eq('user_id',session.user.id);
-   }).subscribe();
+    const {data,error}=await supabase.from('chart_commands').select('id,symbol,timeframe,action,payload').eq('user_id',session.user.id).eq('status','pending').order('created_at',{ascending:true}).limit(50);
+    if(!alive)return;if(error){console.error('Failed to load chart commands',error);return;}(data||[]).forEach(queueCommand);
+   };load();
+   const channel=supabase.channel('chart-commands-'+session.user.id).on('postgres_changes',{event:'INSERT',schema:'public',table:'chart_commands',filter:'user_id=eq.'+session.user.id},payload=>{if(alive&&payload.new?.status==='pending')queueCommand(payload.new);}).subscribe();
    return ()=>{alive=false;supabase.removeChannel(channel);};
+  },[session?.user?.id,queueCommand]);
+  React.useEffect(()=>{
+   chartQueueRef.current=chartQueue;const cmd=chartQueue[0];if(!cmd||!session?.user||!supabase)return;
+   if(cmd.action==='set_view'){
+    if(pair!==cmd.symbol||tf!==cmd.timeframe){if(chartReady)setChartReady(false);setPair(cmd.symbol);setTf(cmd.timeframe);return;}
+    if(!chartReady)return;
+    supabase.from('chart_commands').update({status:'applied',applied_at:new Date().toISOString()}).eq('id',cmd.id).eq('user_id',session.user.id).then(({error})=>{if(error){console.error('Could not acknowledge chart view',error);return;}setChartQueue(q=>q.filter(x=>x.id!==cmd.id));});
+   }
+  },[chartQueue,chartReady,pair,tf,session?.user?.id]);
+  const activeChartCommand=chartQueue[0]?.action==='set_view'?null:(chartQueue[0]||null);
+  const handleChartCommandResult=React.useCallback(async(id,success,message)=>{
+   const current=chartQueueRef.current[0];if(!current||current.id!==id||!session?.user)return;
+   const status=success?'applied':'failed';const {error}=await supabase.from('chart_commands').update({status,applied_at:success?new Date().toISOString():null}).eq('id',id).eq('user_id',session.user.id);
+   if(error){console.error('Could not save chart command result',error);return;}if(!success)console.error('Chart command failed',message);setChartQueue(q=>q.filter(x=>x.id!==id));
   },[session?.user?.id]);
   const nav=[['Overview',LayoutDashboard],['Markets & Charts',CandlestickChart],['AI Analyst',Bot],['Positions',Activity],['Trading Journal',BookOpen],['Connections',Wifi],['Risk Controls',ShieldAlert],['Settings',Settings2]];
   const pairs=['EURUSD','GBPUSD','XAUUSD','BTCUSD','USDJPY'];
   async function signOut(){setSigningOut(true);await supabase?.auth.signOut();setSigningOut(false);}
   if(authLoading)return <div className="loading-screen">Loading secure workspace…</div>;
   if(!session)return <AuthScreen/>;
-  return <div className="shell"><aside className={menu?'sidebar open':'sidebar'}><div className="brand"><CandlestickChart/><div><b>AT TERMINAL</b><small>AI TRADING WORKSPACE</small></div></div><label>WORKSPACE</label>{nav.map(([n,I])=><button key={n} className={tab===n?'nav active':'nav'} onClick={()=>{setTab(n);setMenu(false)}}><I size={17}/>{n}</button>)}<div className="safe"><LockKeyhole/><b>Protected workspace</b><p>Trading execution remains disabled until secure MT5 connection and risk checks are configured.</p><small>● EXECUTION DISABLED</small></div></aside>{menu&&<button className="scrim" onClick={()=>setMenu(false)}/>}<main><header><button className="hamb" onClick={()=>setMenu(!menu)}><Menu/></button><span>Workspace　/　<b>{tab}</b></span><div className="header-user"><i>● {feedStatus==='TradingView'?'TradingView chart':feedStatus==='Loading TradingView'?'Loading chart':'Chart unavailable'}</i><span>{session.user.email}</span><button onClick={signOut} disabled={signingOut} title="Keluar"><LogOut size={15}/></button></div></header><section className="wrap"><div className="intro"><div><small>PERSONAL TRADING COMMAND CENTER</small><h1>{tab==='Overview'?'Good trading starts with a clear view.':tab}</h1><p>Monitor markets, review AI insights, and keep every trade accountable.</p></div><span className="chip">PRIVATE WORKSPACE</span></div><div className="stats">{[['Account balance','—','Connect MT5 account'],["Today's P&L",'—','Waiting for account data'],['Open positions','0','No account connected'],['Win rate','—','Journal calculates this']].map(x=><article key={x[0]}><small>{x[0]}</small><strong>{x[1]}</strong><p>{x[2]}</p></article>)}</div><div className="columns"><article className="panel chart"><div className="panelhead"><div><small>MARKET OVERVIEW</small><h2>{pair}　<span className="tag">FX / CFD</span></h2></div><span className="muted">{feedStatus==='TradingView'?'TRADINGVIEW':feedStatus==='Loading TradingView'?'LOADING…':'CHART UNAVAILABLE'}</span></div><div className="tools"><select value={pair} onChange={e=>setPair(e.target.value)}>{pairs.map(p=><option key={p}>{p}</option>)}</select><div>{['1m','5m','15m','1h','4h','1D'].map(t=><button key={t} className={tf===t?'chosen':''} onClick={()=>setTf(t)}>{t}</button>)}</div></div><LiveChart pair={pair} tf={tf} onStatus={setFeedStatus} command={chartCommand}/><footer>Pair: {pair}<span>Timeframe: {tf}</span><span>Source: {feedStatus==='TradingView'?'TradingView':'Loading'}</span></footer></article><article className="panel"><small>YOUR MARKETS</small><h2>Watchlist</h2>{pairs.map((p,i)=><button key={p} className="pair" onClick={()=>setPair(p)}><b>{p}</b><span>—</span></button>)}<p className="muted">Prices will appear after a verified market feed is connected.</p></article></div><div className="columns lower"><article className="panel"><small>YOUR AI CO-PILOT</small><h2><Bot size={18}/> Market analyst</h2><p>Ask AI to review market structure, compare pairs, explain setups, or evaluate your journal.</p><div className="disabled">AI provider not connected</div></article><article className="panel"><small>BROKER CONNECTION</small><h2>Valetax · MetaTrader 5</h2><div className="modes"><div><LockKeyhole/>Investor<small>Read-only access</small></div><div><Activity/>Trader<small>Execution access</small></div></div><button className="connect" onClick={()=>setTab('Connections')}>Set up secure connection →</button><p className="muted">Do not enter broker passwords until encrypted credential storage and the MT5 bridge are ready.</p></article></div><div className="end"><span>AI Trading Terminal · Private build 0.2</span><span><ShieldAlert size={13}/> Execution locked by default</span></div></section></main></div>;
+  return <div className="shell"><aside className={menu?'sidebar open':'sidebar'}><div className="brand"><CandlestickChart/><div><b>AT TERMINAL</b><small>AI TRADING WORKSPACE</small></div></div><label>WORKSPACE</label>{nav.map(([n,I])=><button key={n} className={tab===n?'nav active':'nav'} onClick={()=>{setTab(n);setMenu(false)}}><I size={17}/>{n}</button>)}<div className="safe"><LockKeyhole/><b>Protected workspace</b><p>Trading execution remains disabled until secure MT5 connection and risk checks are configured.</p><small>● EXECUTION DISABLED</small></div></aside>{menu&&<button className="scrim" onClick={()=>setMenu(false)}/>}<main><header><button className="hamb" onClick={()=>setMenu(!menu)}><Menu/></button><span>Workspace　/　<b>{tab}</b></span><div className="header-user"><i>● {feedStatus==='TradingView'?'TradingView chart':feedStatus==='Loading TradingView'?'Loading chart':'Chart unavailable'}</i><span>{session.user.email}</span><button onClick={signOut} disabled={signingOut} title="Keluar"><LogOut size={15}/></button></div></header><section className="wrap"><div className="intro"><div><small>PERSONAL TRADING COMMAND CENTER</small><h1>{tab==='Overview'?'Good trading starts with a clear view.':tab}</h1><p>Monitor markets, review AI insights, and keep every trade accountable.</p></div><span className="chip">PRIVATE WORKSPACE</span></div><div className="stats">{[['Account balance','—','Connect MT5 account'],["Today's P&L",'—','Waiting for account data'],['Open positions','0','No account connected'],['Win rate','—','Journal calculates this']].map(x=><article key={x[0]}><small>{x[0]}</small><strong>{x[1]}</strong><p>{x[2]}</p></article>)}</div><div className="columns"><article className="panel chart"><div className="panelhead"><div><small>MARKET OVERVIEW</small><h2>{pair}　<span className="tag">FX / CFD</span></h2></div><span className="muted">{feedStatus==='TradingView'?'TRADINGVIEW':feedStatus==='Loading TradingView'?'LOADING…':'CHART UNAVAILABLE'}</span></div><div className="tools"><select value={pair} onChange={e=>setPair(e.target.value)}>{pairs.map(p=><option key={p}>{p}</option>)}</select><div>{['1m','5m','15m','1h','4h','1D'].map(t=><button key={t} className={tf===t?'chosen':''} onClick={()=>setTf(t)}>{t}</button>)}</div></div><LiveChart pair={pair} tf={tf} onStatus={setFeedStatus} command={chartReady?activeChartCommand:null} onReady={setChartReady} onCommandResult={handleChartCommandResult}/><footer>Pair: {pair}<span>Timeframe: {tf}</span><span>Source: {feedStatus==='TradingView'?'TradingView':'Loading'}</span></footer></article><article className="panel"><small>YOUR MARKETS</small><h2>Watchlist</h2>{pairs.map((p,i)=><button key={p} className="pair" onClick={()=>setPair(p)}><b>{p}</b><span>—</span></button>)}<p className="muted">Prices will appear after a verified market feed is connected.</p></article></div><div className="columns lower"><article className="panel"><small>YOUR AI CO-PILOT</small><h2><Bot size={18}/> Market analyst</h2><p>Ask AI to review market structure, compare pairs, explain setups, or evaluate your journal.</p><div className="disabled">AI provider not connected</div></article><article className="panel"><small>BROKER CONNECTION</small><h2>Valetax · MetaTrader 5</h2><div className="modes"><div><LockKeyhole/>Investor<small>Read-only access</small></div><div><Activity/>Trader<small>Execution access</small></div></div><button className="connect" onClick={()=>setTab('Connections')}>Set up secure connection →</button><p className="muted">Do not enter broker passwords until encrypted credential storage and the MT5 bridge are ready.</p></article></div><div className="end"><span>AI Trading Terminal · Private build 0.2</span><span><ShieldAlert size={13}/> Execution locked by default</span></div></section></main></div>;
 }
 createRoot(document.getElementById('root')).render(<App/>);
