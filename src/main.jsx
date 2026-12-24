@@ -1,8 +1,93 @@
 import React from 'react';
 import {createRoot} from 'react-dom/client';
 import {createClient} from '@supabase/supabase-js';
-import {Activity,BookOpen,Bot,CandlestickChart,LayoutDashboard,LockKeyhole,Menu,Settings2,ShieldAlert,Wifi} from 'lucide-react';
+import {Activity,BookOpen,Bot,CandlestickChart,LayoutDashboard,LockKeyhole,LogOut,Menu,Settings2,ShieldAlert,Wifi} from 'lucide-react';
 import './styles.css';
-export const supabase=import.meta.env.VITE_SUPABASE_URL&&import.meta.env.VITE_SUPABASE_ANON_KEY?createClient(import.meta.env.VITE_SUPABASE_URL,import.meta.env.VITE_SUPABASE_ANON_KEY):null;
-function App(){const [tab,setTab]=React.useState('Overview');const [pair,setPair]=React.useState('EURUSD');const [tf,setTf]=React.useState('15m');const [menu,setMenu]=React.useState(false);const nav=[['Overview',LayoutDashboard],['Markets & Charts',CandlestickChart],['AI Analyst',Bot],['Positions',Activity],['Trading Journal',BookOpen],['Connections',Wifi],['Risk Controls',ShieldAlert],['Settings',Settings2]];const pairs=['EURUSD','GBPUSD','XAUUSD','BTCUSD','USDJPY'];return <div className="shell"><aside className={menu?'sidebar open':'sidebar'}><div className="brand"><CandlestickChart/><div><b>AT TERMINAL</b><small>AI TRADING WORKSPACE</small></div></div><label>WORKSPACE</label>{nav.map(([n,I])=><button className={tab===n?'nav active':'nav'} onClick={()=>{setTab(n);setMenu(false)}}><I size={17}/>{n}</button>)}<div className="safe"><LockKeyhole/><b>Protected workspace</b><p>Trading execution remains disabled until secure MT5 connection and risk checks are configured.</p><small>● EXECUTION DISABLED</small></div></aside>{menu&&<button className="scrim" onClick={()=>setMenu(false)}/>}<main><header><button className="hamb" onClick={()=>setMenu(!menu)}><Menu/></button><span>Workspace　/　<b>{tab}</b></span><i>● Market data not connected</i></header><section className="wrap"><div className="intro"><div><small>PERSONAL TRADING COMMAND CENTER</small><h1>{tab==='Overview'?'Good trading starts with a clear view.':tab}</h1><p>Monitor markets, review AI insights, and keep every trade accountable.</p></div><span className="chip">DEMO WORKSPACE</span></div><div className="stats">{[['Account balance','—','Connect MT5 account'],["Today's P&L",'—','Waiting for account data'],['Open positions','0','No account connected'],['Win rate','—','Journal calculates this']].map(x=><article><small>{x[0]}</small><strong>{x[1]}</strong><p>{x[2]}</p></article>)}</div><div className="columns"><article className="panel chart"><div className="panelhead"><div><small>MARKET OVERVIEW</small><h2>{pair}　<span className="tag">FX / CFD</span></h2></div><span className="muted">WAITING FOR FEED</span></div><div className="tools"><select value={pair} onChange={e=>setPair(e.target.value)}>{pairs.map(p=><option>{p}</option>)}</select><div>{['1m','5m','15m','1h','4h','1D'].map(t=><button className={tf===t?'chosen':''} onClick={()=>setTf(t)}>{t}</button>)}</div></div><div className="chartbox"><CandlestickChart size={34}/><b>Chart feed not connected yet</b><p>Connect an approved market-data source to load live candles, indicators and drawing tools.</p><button onClick={()=>setTab('Connections')}>Configure market data →</button></div><footer>Pair: {pair}<span>Timeframe: {tf}</span><span>Source: Not connected</span></footer></article><article className="panel"><small>YOUR MARKETS</small><h2>Watchlist</h2>{pairs.map((p,i)=><button className="pair" onClick={()=>setPair(p)}><b>{p}</b><span>{['1.08426','1.27108','2,638.42','96,420.50','156.182'][i]}</span></button>)}<p className="muted">Illustrative symbols · Prices are not live</p></article></div><div className="columns lower"><article className="panel"><small>YOUR AI CO-PILOT</small><h2><Bot size={18}/> Market analyst</h2><p>Ask AI to review market structure, compare pairs, explain setups, or evaluate your journal.</p><div className="disabled">AI provider not connected</div></article><article className="panel"><small>BROKER CONNECTION</small><h2>Valetax · MetaTrader 5</h2><div className="modes"><div><LockKeyhole/>Investor<small>Read-only access</small></div><div><Activity/>Trader<small>Execution access</small></div></div><button className="connect" onClick={()=>setTab('Connections')}>Set up secure connection →</button><p className="muted">Do not enter broker passwords until encrypted credential storage and the MT5 bridge are ready.</p></article></div><div className="end"><span>AI Trading Terminal · Private build 0.1</span><span><ShieldAlert size={13}/> Execution locked by default</span></div></section></main></div>};
+
+const supabase=import.meta.env.VITE_SUPABASE_URL&&import.meta.env.VITE_SUPABASE_ANON_KEY
+  ? createClient(import.meta.env.VITE_SUPABASE_URL,import.meta.env.VITE_SUPABASE_ANON_KEY)
+  : null;
+
+function AuthScreen(){
+  const [mode,setMode]=React.useState('signin');
+  const [email,setEmail]=React.useState('');
+  const [password,setPassword]=React.useState('');
+  const [name,setName]=React.useState('');
+  const [busy,setBusy]=React.useState(false);
+  const [message,setMessage]=React.useState('');
+  const [error,setError]=React.useState('');
+  async function submit(e){
+    e.preventDefault();setBusy(true);setError('');setMessage('');
+    try{
+      if(!supabase) throw new Error('Supabase belum dikonfigurasi. Tambahkan VITE_SUPABASE_URL dan VITE_SUPABASE_ANON_KEY di environment deployment.');
+      if(mode==='signup'){
+        const {data,error}=await supabase.auth.signUp({email:email.trim(),password,options:{data:{display_name:name.trim()}}});
+        if(error) throw error;
+        if(data.session) setMessage('Akun berhasil dibuat. Workspace sedang disiapkan…');
+        else setMessage('Pendaftaran diterima. Periksa email untuk konfirmasi, lalu masuk.');
+      }else{
+        const {error}=await supabase.auth.signInWithPassword({email:email.trim(),password});
+        if(error) throw error;
+      }
+    }catch(err){setError(err.message||'Tidak dapat memproses permintaan.');}
+    finally{setBusy(false);}
+  }
+  async function resetPassword(){
+    setError('');setMessage('');
+    if(!supabase){setError('Supabase belum dikonfigurasi.');return;}
+    if(!email.trim()){setError('Masukkan email terlebih dahulu.');return;}
+    setBusy(true);
+    const {error}=await supabase.auth.resetPasswordForEmail(email.trim(),{redirectTo:window.location.origin});
+    setBusy(false);
+    if(error)setError(error.message);else setMessage('Link reset password dikirim jika email terdaftar. Periksa kotak masuk.');
+  }
+  return <div className="auth-page"><div className="auth-card">
+    <div className="auth-brand"><CandlestickChart size={25}/><div><b>AI TRADING TERMINAL</b><small>PRIVATE TRADING WORKSPACE</small></div></div>
+    <div className="auth-kicker">SECURE ACCESS</div><h1>{mode==='signin'?'Welcome back.':'Create your workspace.'}</h1>
+    <p className="auth-desc">Masuk untuk mengakses dashboard trading pribadi Anda.</p>
+    <form onSubmit={submit}>
+      {mode==='signup'&&<label>Nama tampilan<input value={name} onChange={e=>setName(e.target.value)} placeholder="Nama Anda" required autoComplete="name"/></label>}
+      <label>Email<input type="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="you@example.com" required autoComplete="email"/></label>
+      <label>Password<input type="password" value={password} onChange={e=>setPassword(e.target.value)} placeholder="Minimal 8 karakter" minLength={8} required autoComplete={mode==='signin'?'current-password':'new-password'}/></label>
+      <button className="auth-submit" disabled={busy}>{busy?'Memproses…':mode==='signin'?'Masuk ke terminal':'Buat akun'}</button>
+    </form>
+    {mode==='signin'&&<button className="text-button" onClick={resetPassword} disabled={busy}>Lupa password?</button>}
+    {error&&<div className="auth-error" role="alert">{error}</div>}
+    {message&&<div className="auth-message" role="status">{message}</div>}
+    <div className="auth-switch">{mode==='signin'?'Belum punya akun?':'Sudah punya akun?'} <button onClick={()=>{setMode(mode==='signin'?'signup':'signin');setError('');setMessage('');}}>{mode==='signin'?'Daftar':'Masuk'}</button></div>
+    <div className="auth-foot"><LockKeyhole size={13}/> Password ditangani Supabase Auth, bukan disimpan di aplikasi.</div>
+  </div></div>;
+}
+
+function App(){
+  const [session,setSession]=React.useState(null);
+  const [authLoading,setAuthLoading]=React.useState(true);
+  const [tab,setTab]=React.useState('Overview');
+  const [pair,setPair]=React.useState('EURUSD');
+  const [tf,setTf]=React.useState('15m');
+  const [menu,setMenu]=React.useState(false);
+  const [signingOut,setSigningOut]=React.useState(false);
+  React.useEffect(()=>{
+    if(!supabase){setAuthLoading(false);return;}
+    supabase.auth.getSession().then(({data})=>{setSession(data.session);setAuthLoading(false);});
+    const {data:{subscription}}=supabase.auth.onAuthStateChange((_event,next)=>{setSession(next);setAuthLoading(false);});
+    return ()=>subscription.unsubscribe();
+  },[]);
+  React.useEffect(()=>{
+    if(!session?.user||!supabase)return;
+    const user=session.user;
+    const displayName=user.user_metadata?.display_name||user.email?.split('@')[0]||'Trader';
+    supabase.from('profiles').upsert({id:user.id,display_name:displayName},{onConflict:'id'}).then(()=>{});
+    supabase.from('risk_settings').upsert({user_id:user.id},{onConflict:'user_id',ignoreDuplicates:true}).then(()=>{});
+    supabase.from('watchlist').select('id').eq('user_id',user.id).limit(1).then(async({data})=>{
+      if(!data?.length) await supabase.from('watchlist').insert(['EURUSD','GBPUSD','XAUUSD','BTCUSD','USDJPY'].map((symbol,index)=>({user_id:user.id,symbol,market_type:symbol==='BTCUSD'?'crypto':symbol==='XAUUSD'?'metal':'forex',sort_order:index})));
+    });
+  },[session?.user?.id]);
+  const nav=[['Overview',LayoutDashboard],['Markets & Charts',CandlestickChart],['AI Analyst',Bot],['Positions',Activity],['Trading Journal',BookOpen],['Connections',Wifi],['Risk Controls',ShieldAlert],['Settings',Settings2]];
+  const pairs=['EURUSD','GBPUSD','XAUUSD','BTCUSD','USDJPY'];
+  async function signOut(){setSigningOut(true);await supabase?.auth.signOut();setSigningOut(false);}
+  if(authLoading)return <div className="loading-screen">Loading secure workspace…</div>;
+  if(!session)return <AuthScreen/>;
+  return <div className="shell"><aside className={menu?'sidebar open':'sidebar'}><div className="brand"><CandlestickChart/><div><b>AT TERMINAL</b><small>AI TRADING WORKSPACE</small></div></div><label>WORKSPACE</label>{nav.map(([n,I])=><button key={n} className={tab===n?'nav active':'nav'} onClick={()=>{setTab(n);setMenu(false)}}><I size={17}/>{n}</button>)}<div className="safe"><LockKeyhole/><b>Protected workspace</b><p>Trading execution remains disabled until secure MT5 connection and risk checks are configured.</p><small>● EXECUTION DISABLED</small></div></aside>{menu&&<button className="scrim" onClick={()=>setMenu(false)}/>}<main><header><button className="hamb" onClick={()=>setMenu(!menu)}><Menu/></button><span>Workspace　/　<b>{tab}</b></span><div className="header-user"><i>● Market data not connected</i><span>{session.user.email}</span><button onClick={signOut} disabled={signingOut} title="Keluar"><LogOut size={15}/></button></div></header><section className="wrap"><div className="intro"><div><small>PERSONAL TRADING COMMAND CENTER</small><h1>{tab==='Overview'?'Good trading starts with a clear view.':tab}</h1><p>Monitor markets, review AI insights, and keep every trade accountable.</p></div><span className="chip">PRIVATE WORKSPACE</span></div><div className="stats">{[['Account balance','—','Connect MT5 account'],["Today's P&L",'—','Waiting for account data'],['Open positions','0','No account connected'],['Win rate','—','Journal calculates this']].map(x=><article key={x[0]}><small>{x[0]}</small><strong>{x[1]}</strong><p>{x[2]}</p></article>)}</div><div className="columns"><article className="panel chart"><div className="panelhead"><div><small>MARKET OVERVIEW</small><h2>{pair}　<span className="tag">FX / CFD</span></h2></div><span className="muted">WAITING FOR FEED</span></div><div className="tools"><select value={pair} onChange={e=>setPair(e.target.value)}>{pairs.map(p=><option key={p}>{p}</option>)}</select><div>{['1m','5m','15m','1h','4h','1D'].map(t=><button key={t} className={tf===t?'chosen':''} onClick={()=>setTf(t)}>{t}</button>)}</div></div><div className="chartbox"><CandlestickChart size={34}/><b>Chart feed not connected yet</b><p>Connect an approved market-data source to load live candles, indicators and drawing tools.</p><button onClick={()=>setTab('Connections')}>Configure market data →</button></div><footer>Pair: {pair}<span>Timeframe: {tf}</span><span>Source: Not connected</span></footer></article><article className="panel"><small>YOUR MARKETS</small><h2>Watchlist</h2>{pairs.map((p,i)=><button key={p} className="pair" onClick={()=>setPair(p)}><b>{p}</b><span>—</span></button>)}<p className="muted">Prices will appear after a verified market feed is connected.</p></article></div><div className="columns lower"><article className="panel"><small>YOUR AI CO-PILOT</small><h2><Bot size={18}/> Market analyst</h2><p>Ask AI to review market structure, compare pairs, explain setups, or evaluate your journal.</p><div className="disabled">AI provider not connected</div></article><article className="panel"><small>BROKER CONNECTION</small><h2>Valetax · MetaTrader 5</h2><div className="modes"><div><LockKeyhole/>Investor<small>Read-only access</small></div><div><Activity/>Trader<small>Execution access</small></div></div><button className="connect" onClick={()=>setTab('Connections')}>Set up secure connection →</button><p className="muted">Do not enter broker passwords until encrypted credential storage and the MT5 bridge are ready.</p></article></div><div className="end"><span>AI Trading Terminal · Private build 0.2</span><span><ShieldAlert size={13}/> Execution locked by default</span></div></section></main></div>;
+}
 createRoot(document.getElementById('root')).render(<App/>);
